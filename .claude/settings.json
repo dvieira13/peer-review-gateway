@@ -16,7 +16,15 @@
       "Bash(git log:*)",
       "PowerShell(npm --prefix assignment-2/functional-codebase run typecheck)",
       "PowerShell(npm --prefix assignment-2/functional-codebase test)",
-      "PowerShell(npm --prefix assignment-2/functional-codebase run build)"
+      "PowerShell(npm --prefix assignment-2/functional-codebase run build)",
+      "Bash(npm --prefix assignment-3/secure-codebase run typecheck)",
+      "Bash(npm --prefix assignment-3/secure-codebase test)",
+      "Bash(npm --prefix assignment-3/secure-codebase run build)",
+      "Bash(npm --prefix assignment-3/secure-codebase install:*)",
+      "PowerShell(npm --prefix assignment-3/secure-codebase run typecheck)",
+      "PowerShell(npm --prefix assignment-3/secure-codebase test)",
+      "PowerShell(npm --prefix assignment-3/secure-codebase run build)",
+      "PowerShell(npm --prefix assignment-3/secure-codebase install *)"
     ],
     "deny": [
       "Bash(git commit:*)",
