@@ -3,7 +3,8 @@
 // AI tool: Claude (claude.ai chat, Claude Sonnet 5.5) 2026-11-02
 // File: scripts/log-session.mjs
 // 2026-11-16: output folder changed from ai-history/ to assignment-2/.ai_logs/ for Assignment 2 (change drafted in claude.ai chat, applied by me)
-// Copies a Claude Code session transcript into assignment-2/.ai_logs/ with personal data redacted,
+// 2026-11-29: default output folder changed to assignment-3/.ai_logs for Assignment 3 (change drafted in claude.ai chat, applied by me)
+// Copies a Claude Code session transcript into assignment-3/.ai_logs/ with personal data redacted,
 // and prints facts about a session. Deterministic (no AI), never commits, fails closed.
 //
 // Usage:
@@ -16,7 +17,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const repo = path.resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-const outDir = path.join(repo, process.env.AI_LOG_DIR || path.join('assignment-2', '.ai_logs'));
+const outDir = path.join(repo, process.env.AI_LOG_DIR || path.join('assignment-3', '.ai_logs'));
 const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
 const opt = (n) => {
