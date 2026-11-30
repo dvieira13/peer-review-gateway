@@ -7,8 +7,6 @@ Own Repository URL: https://github.com/dvieira13/peer-review-gateway
 Peer Repository URL (your fork or copy, where pa3-measured is tagged): [Insert URL]
 Peer Domain Module and Stack: [e.g., Domain 1: Project Artifact & Repository Indexer, Node.js / TypeScript]
 
-Use these headings and metadata fields as given. The prompt content in Section 3 is your own.
-
 ================================================================================
 
 AI DELIVERABLE METADATA BLOCK
@@ -32,13 +30,13 @@ SECTION 1: ENGINE AND RUN METADATA
 | Agent tool and version | Claude Code 2.1.325 (PA1 recorded 2.1.317; the tool auto-updated, and auto-update is now disabled in `.claude/settings.json`) <<REVIEW: confirm the version in the saved transcripts after the run>> |
 | Engine / provider | Anthropic |
 | Model string | `claude-opus-5-5`, pinned in `.claude/settings.json` <<REVIEW: confirm against the model field in the transcripts after the run>> |
-| Operational mode | Default permission mode (the agent asks before any action not on the allow list), running locally on Windows with no Docker sandbox. Allowed without asking: Read, Edit, Write, and `npm` typecheck, test, build and install, limited to `assignment-3/secure-codebase` (`.claude/settings.json`, commit a1578dd). Denied: `git commit`, `git push`, `curl`, `rm -rf`, reading `.env`. <<REVIEW: add why install is allowed, in your words (the agent can add a vetted JWT library instead of writing its own)>> |
+| Operational mode | Default permission mode (the agent asks before any action not on the allow list), running locally on Windows with no Docker sandbox. Allowed without asking: Read, Edit, Write, and `npm` typecheck, test, build and install, limited to `assignment-3/secure-codebase` (`.claude/settings.json`, commit a1578dd). Denied: `git commit`, `git push`, `curl`, `rm -rf`, reading `.env`. The agent is allowed to run npm install only inside secure-codebase so that it can add a maintained JWT library instead of writing its own RS256/ES256 verification. I chose this because hand-written signature checks are vulnerable to subtle flaws, and I review the chosen package in package.json and package-lock.json and validate it with the Semgrep, Trivy and SonarQube scans. |
 | Hyperparameters changed from PA1 Agent_environment.md | None. The model, the default effort setting and the provider defaults are the same as in `Agent_environment.md`. |
 
 1.2 Test/Production Generation Order
 
 Order used: Test-first
-Brief reason: The agent first updates the PA2 integration tests for authentication and writes negative tests (forged token, other user's review, lower role), then writes the implementation, so it has a checkable target inside one session. <<REVIEW: reword in your own voice; you can add that the risk is tests written to fit the agent's own code, which your scans and manual negative tests check>>
+Brief reason: The agent first updates the PA2 integration tests for authentication and writes negative tests (like forged token, another user's review, lower role), then writes the code. This way it has a target that can be checked within one session. The risk is tests written to fit its own code, so I check the result with scans and my own negative tests.
 
 1.3 Iteration Count (measured run, maximum 2 per repository)
 
@@ -66,9 +64,9 @@ SECTION 2: REMEDIATION SCOPE
 
 | # | STRIDE category | DFD component | One-line risk rationale |
 |---|---|---|---|
-| T1 (T-09) | R (Repudiation) | P4 Store (related: D3 Application log) | No verified actor is recorded for any change, so a grade rewritten or deleted (as in V2) cannot be traced to whoever did it. <<REVIEW: reword>> |
-| T2 (T-16) | D (Denial of service) | P1 HTTP and routing | Nothing limits the request rate, so a flood could exhaust database connections or fill the log (not tested in PA2). <<REVIEW: reword>> |
-| T3 (T-07) | T, I (Tampering, Information disclosure) | D1 PostgreSQL | The database credential is hardcoded in `docker-compose.yml`, so anyone holding it can read or change every review (misuse not tested in PA2). <<REVIEW: reword>> |
+| T1 (T-09) | R (Repudiation) | P4 Store (related: D3 Application log) | Changes to rubrics and reviews carry no verified actor, so a changed or deleted grade (like in V2) can't be attributed to anyone. |
+| T2 (T-16) | D (Denial of service) | P1 HTTP and routing | Without a request budget, a flood of requests could exhaust database connections or fill the log. This was a hypothesis in PA2, and was not tested. |
+| T3 (T-07) | T, I (Tampering, Information disclosure) | D1 PostgreSQL | The database password sits in docker-compose.yml, so anyone with it can read or change all reviews. This was not tested in PA2. |
 
 ================================================================================
 
