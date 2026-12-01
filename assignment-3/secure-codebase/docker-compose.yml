@@ -2,8 +2,8 @@
 # Prompt Summary: Two-service stack (the gateway on port 3000 and PostgreSQL 17). PA3 (T-07, S1, S3, S7): no credentials or keys in this file; every secret and the JWT settings come from a git-ignored .env file (template: .env.example), and Compose stops with an error if one is missing.
 # AI Contribution: 100%
 # Human Modifications: Carried over from the Assignment 1 compose file; the header was reformatted to the Assignment 2 fields. PA3 changes not yet reviewed by the author.
-# Verification: PA3: NOT run (Docker is not available in the agent session); the variable names were checked by hand against src/config.ts and .env.example. Needs `docker compose config` and `docker compose up` by the author.
-# Confidence: Medium-low. The syntax follows the Compose specification (${VAR:?message}), but this version has not been run.
+# Verification: PA3: the variable names were checked by hand against src/config.ts and .env.example; `docker compose config` and `docker compose build` ran locally, and the full stack (app, PostgreSQL, /health) ran in the CI smoke test (run 46567865920) and in my own attack tests on 2026-11-30.
+# Confidence: Medium. The file validates, builds and runs; the ${VAR:?message} checks stop the stack when a value is missing.
 # Single-tenant stack for Domain 3 (no cross-service communication).
 # Copy .env.example to .env and fill in real local values; .env is ignored by git and by the Docker build context.
 services:

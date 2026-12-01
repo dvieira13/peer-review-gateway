@@ -1,5 +1,5 @@
 # Tool: Claude (claude.ai chat, Claude Sonnet 5.5), adapted from the Assignment 1 pipeline, 2026-11-16
-# Prompt Summary: Point the A1 DevSecOps pipeline at assignment-2/functional-codebase and pin every action to a full commit SHA
+# Prompt Summary: Point the A1 DevSecOps pipeline at assignment-3/secure-codebase (PA3; it pointed at assignment-2/functional-codebase in Assignment 2) and pin every action to a full commit SHA
 # AI Contribution: 90% (AI wrote the YAML; human chose non-blocking scanners and full-SHA pinning)
 # Human Modifications: Chose non-blocking scanners and full-SHA pinning; spot-checked the pinned SHAs; caught an empty workflow file with git diff before committing. 2026-11-30: retargeted all paths to assignment-3/secure-codebase for PA3; no other change. 2026-11-30: added a CI-only step that creates a throwaway .env for the compose checks.
 # Verification: YAML parsed locally; action SHAs resolved with git ls-remote; pipeline run result recorded in code_AI_history.md

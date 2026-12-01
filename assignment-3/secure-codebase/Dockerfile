@@ -6,7 +6,7 @@
 # Verification: Built and run with Docker Compose by the author (smoke test); the image was scanned by Trivy in CI run #34.
 # Confidence: Medium. It builds and runs as a non-root user, but the base image is not pinned by digest (see the TODO below).
 # Multi-stage build: deps -> build -> prod-deps -> runtime (non-root, minimal)
-# TODO(hardening): pin base image by digest (node:22-alpine@sha256:...)
+# TODO(hardening): pin base image by digest (node:${NODE_VERSION}-alpine@sha256:...)
 
 ARG NODE_VERSION=24
 
