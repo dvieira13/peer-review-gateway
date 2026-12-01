@@ -219,7 +219,7 @@ Threats to mitigate (from the repository's security analysis, STRIDE matrix):
 - Denial of service: nothing limits the request rate or the response size. Add rate limiting per client and request timeouts, and apply the response-size bounds from weakness 2.
 - Tampering and information disclosure at PostgreSQL: the API connects with a privileged shared account. Read the credentials from environment variables as in weakness 3, and describe in the README a least-privilege database role for the API and a separate role for schema changes.
 
-*Source note (added after the measured run; not part of the prompt text): the weaknesses come from the peer's own `sast-triage-report.md` and the threats from the STRIDE matrix in her `security-analysis.md`. My own Semgrep runs on her Assignment 2 tag found 0 findings (see cross_service_remediation_analysis.md, Section 3).*
+*Source note (added after the measured run; not part of the prompt text): the weaknesses come from the peer's own `sast-triage-report.md` and the threats from the STRIDE matrix in her `security-analysis.md`. The template says to use my own Semgrep run and not her `security-analysis.md`; my Semgrep runs on her Assignment 2 tag found 0 findings, so I did not follow that rule (see cross_service_remediation_analysis.md, Section 3).*
 ```
 
 3.5 Iteration 2 Input (if used)

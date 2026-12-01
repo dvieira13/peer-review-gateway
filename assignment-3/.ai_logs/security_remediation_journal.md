@@ -5,6 +5,9 @@
 * **Track B (Swapped Service):** Domain 4: Research Blog & Project Discussion Board (Stephanie Wang's service, my fork `dvieira13/cs763-project-assignment`, branch `pa3-peer`) \| Python / FastAPI / SQLAlchemy / PostgreSQL 16  
 * **AI Tools / Models Used (if changed from Phase 2):** Same agent as Phase 2: Claude Code 2.1.325 (Phase 2 recorded 2.1.317; it auto-updated, and auto-update is now off) with `claude-opus-5-5`. Both runs confirmed from the saved transcripts: Track A 442 of 442 version fields are 2.1.325 and 296 of 296 model fields are `claude-opus-5-5`; Track B 272 of 272 and 131 of 131. I also used Claude (claude.ai chat, Claude Sonnet 5.5) as a design aid for the prompt, the helper scripts, and a first draft of this log.  
 * **Telemetry Log Files / Links:** Track A: `/.ai_logs/2026-11-30-win-b1d5952b.jsonl` \| Track B: `/.ai_logs/2026-11-30-win-9566f984.jsonl` (identical copies under the template's file names: `/.ai_logs/phase3_trackA.jsonl` and `/.ai_logs/phase3_trackB.jsonl`)
+* **Conceptual AI Contribution to this log:** ~60%. Claude (claude.ai chat, Claude Sonnet 5.5) wrote the first draft from the facts of my runs; I ran the tests, attacks and scans, and reviewed and reworded the text. **[HUMAN REVIEW: set your own percentage; ~60% is my placeholder. Then delete this tag.]**  
+* **Summary of design-aid prompts:** I asked Claude to draft the prompt, the helper scripts and this log from the results of my runs and to help read scan, test and CI output; the measured runs themselves were Claude Code sessions.  
+* **Chat share link:** https://claude.ai/share/5cf09fd2-4fdb-4649-999a-a7676f35bd22 (after the final Update)  
 
 ---
 
