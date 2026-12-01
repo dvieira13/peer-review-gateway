@@ -7,7 +7,7 @@
 * **Telemetry Log Files / Links:** Track A: `/.ai_logs/2026-11-30-win-b1d5952b.jsonl` \| Track B: `/.ai_logs/2026-11-30-win-9566f984.jsonl` (identical copies: `/.ai_logs/phase3_trackA.jsonl` and `/.ai_logs/phase3_trackB.jsonl`)  
 * **Conceptual AI Contribution to this log:** ~90%. Claude (claude.ai chat, Claude Sonnet 5.5) wrote the first draft from the facts of my runs; I ran the tests, attacks and scans, and reviewed and reworded the text.  
 * **Summary of design-aid prompts:** I asked Claude to draft the prompt, the helper scripts and this log from my run results, and to help read scan, test and CI output. The measured runs were Claude Code sessions.  
-* **Chat share link:** https://claude.ai/share/5cf09fd2-4fdb-4649-999a-a7676f35bd22  
+* **Chat share link:** https://claude.ai/share/5cf09fd2-4fdb-4649-999a-a7676f35bd22 (after the final Update)  
 
 ---
 
