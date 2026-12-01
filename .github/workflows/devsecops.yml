@@ -1,7 +1,7 @@
 # Tool: Claude (claude.ai chat, Claude Sonnet 5.5), adapted from the Assignment 1 pipeline, 2026-11-16
 # Prompt Summary: Point the A1 DevSecOps pipeline at assignment-2/functional-codebase and pin every action to a full commit SHA
 # AI Contribution: 90% (AI wrote the YAML; human chose non-blocking scanners and full-SHA pinning)
-# Human Modifications: Chose non-blocking scanners and full-SHA pinning; spot-checked the pinned SHAs; caught an empty workflow file with git diff before committing. 2026-11-30: retargeted all paths to assignment-3/secure-codebase for PA3; no other change.
+# Human Modifications: Chose non-blocking scanners and full-SHA pinning; spot-checked the pinned SHAs; caught an empty workflow file with git diff before committing. 2026-11-30: retargeted all paths to assignment-3/secure-codebase for PA3; no other change. 2026-11-30: added a CI-only step that creates a throwaway .env for the compose checks.
 # Verification: YAML parsed locally; action SHAs resolved with git ls-remote; pipeline run result recorded in code_AI_history.md
 # Confidence: Medium. The pipeline ran end to end (CI run #34) and the author triaged its output, but the Trivy container and the Semgrep install are not pinned by digest.
 #
@@ -74,6 +74,13 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build image (multi-stage)
         run: docker build --target runtime -t "$IMAGE_NAME" "$APP_DIR"
+      - name: Create throwaway .env (CI only, random values, never committed)
+        run: |
+          cp "$APP_DIR/.env.example" "$APP_DIR/.env"
+          PW=$(openssl rand -hex 18)
+          KEY=$(openssl rand -base64 32)
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$PW/; s#^DATABASE_URL=postgres://prg_owner:CHANGE_ME@#DATABASE_URL=postgres://prg_owner:$PW@#; s#^FIELD_ENCRYPTION_KEY=.*#FIELD_ENCRYPTION_KEY=$KEY#" "$APP_DIR/.env"
+          grep -c CHANGE_ME "$APP_DIR/.env" || true
       - name: Validate compose file
         run: docker compose -f "$APP_DIR/docker-compose.yml" config -q
       - name: Smoke test full stack (app + PostgreSQL)
