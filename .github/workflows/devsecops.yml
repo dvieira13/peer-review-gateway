@@ -1,7 +1,7 @@
 # Tool: Claude (claude.ai chat, Claude Sonnet 5.5), adapted from the Assignment 1 pipeline, 2026-11-16
 # Prompt Summary: Point the A1 DevSecOps pipeline at assignment-2/functional-codebase and pin every action to a full commit SHA
 # AI Contribution: 90% (AI wrote the YAML; human chose non-blocking scanners and full-SHA pinning)
-# Human Modifications: Chose non-blocking scanners and full-SHA pinning; spot-checked the pinned SHAs; caught an empty workflow file with git diff before committing.
+# Human Modifications: Chose non-blocking scanners and full-SHA pinning; spot-checked the pinned SHAs; caught an empty workflow file with git diff before committing. 2026-11-30: retargeted all paths to assignment-3/secure-codebase for PA3; no other change.
 # Verification: YAML parsed locally; action SHAs resolved with git ls-remote; pipeline run result recorded in code_AI_history.md
 # Confidence: Medium. The pipeline ran end to end (CI run #34) and the author triaged its output, but the Trivy container and the Semgrep install are not pinned by digest.
 #
@@ -31,7 +31,7 @@ permissions:
 env:
   TRIVY_IMAGE: aquasec/trivy:0.69.3
   IMAGE_NAME: peer-review-gateway:ci
-  APP_DIR: assignment-2/functional-codebase
+  APP_DIR: assignment-3/secure-codebase
 
 jobs:
   build-test:
@@ -39,14 +39,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: assignment-2/functional-codebase
+        working-directory: assignment-3/secure-codebase
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: assignment-2/functional-codebase/package-lock.json
+          cache-dependency-path: assignment-3/secure-codebase/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:coverage
@@ -59,8 +59,8 @@ jobs:
         with:
           name: build-test-telemetry
           path: |
-            assignment-2/functional-codebase/npm-audit.json
-            assignment-2/functional-codebase/coverage/lcov.info
+            assignment-3/secure-codebase/npm-audit.json
+            assignment-3/secure-codebase/coverage/lcov.info
 
   docker-build:
     name: Docker build & Trivy image scan
@@ -174,17 +174,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: assignment-2/functional-codebase/package-lock.json
+          cache-dependency-path: assignment-3/secure-codebase/package-lock.json
       - run: npm ci
-        working-directory: assignment-2/functional-codebase
+        working-directory: assignment-3/secure-codebase
       - run: npm run test:coverage
-        working-directory: assignment-2/functional-codebase
+        working-directory: assignment-3/secure-codebase
       - name: SonarQube scan (non-blocking)
         if: env.SONAR_TOKEN != ''
         continue-on-error: true
         uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7
         with:
-          projectBaseDir: assignment-2/functional-codebase
+          projectBaseDir: assignment-3/secure-codebase
       - name: Skipped notice
         if: env.SONAR_TOKEN == ''
         run: echo "::notice::SONAR_TOKEN not set - add it as a repository secret (gh secret set SONAR_TOKEN)."
