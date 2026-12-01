@@ -13,9 +13,9 @@ AI DELIVERABLE METADATA BLOCK
 
 ================================================================================
 
-Conceptual AI Contribution to this document: ~90%. Claude (claude.ai chat, Claude Sonnet 5.5) drafted the prompt blocks and service-context wording from the PA3 domain definitions and my PA2 reports, and filled this document from the facts and results of my runs. I chose the design, ran both measured sessions, ran and checked the scans and tests myself, and reviewed and reworded the text.
-Summary of design-aid prompts: In one claude.ai chat I asked Claude to turn the PA3 requirements into a five-block prompt (role, requirements S1 to S9, working rules, service context, final report), to write the service-context text for both repositories, and to help read scan, test and CI output. The two measured runs themselves were Claude Code sessions (claude-opus-5-5), whose transcripts are in ./.ai_logs/.
-Chat share link(s) or appendix path in ./.ai_logs/: https://claude.ai/share/5cf09fd2-4fdb-4649-999a-a7676f35bd22 (after the final Update); Claude Code transcripts in ./.ai_logs/
+Conceptual AI Contribution to this document: ~90%. Claude (claude.ai chat, Claude Sonnet 5.5) drafted the prompt wording and filled in this document from my runs. I chose the design, ran both sessions, ran and checked the scans and tests, and reviewed and reworded the text.
+Summary of design-aid prompts: In one claude.ai chat I asked Claude to turn the PA3 requirements into a five-part prompt, write the service-context text for both repositories, and help read scan, test and CI output. The measured runs were Claude Code sessions (`claude-opus-5-5`); the transcripts are in ./.ai_logs/.
+Chat share link(s) or appendix path in ./.ai_logs/: https://claude.ai/share/5cf09fd2-4fdb-4649-999a-a7676f35bd22; Claude Code transcripts in ./.ai_logs/
 
 ================================================================================
 
@@ -27,23 +27,23 @@ SECTION 1: ENGINE AND RUN METADATA
 
 | Field | Value |
 |---|---|
-| Agent tool and version | Claude Code 2.1.325 (PA1 recorded 2.1.317; the tool auto-updated, and auto-update is now disabled in `.claude/settings.json`) Own run confirmed in the saved transcript (assignment-3/.ai_logs/2026-11-30-win-b1d5952b.jsonl): all 442 version fields are 2.1.325. Peer run confirmed in its saved transcript (assignment-3/.ai_logs/2026-11-30-win-9566f984.jsonl): all 272 version fields are 2.1.325. |
+| Agent tool and version | Claude Code 2.1.325 (PA1 used 2.1.317; it auto-updated, and auto-update is now off). Confirmed in both saved transcripts (`assignment-3/.ai_logs/2026-11-30-win-b1d5952b.jsonl`: 442 of 442 version fields; `assignment-3/.ai_logs/2026-11-30-win-9566f984.jsonl`: 272 of 272). |
 | Engine / provider | Anthropic |
-| Model string | `claude-opus-5-5`, pinned in `.claude/settings.json`. Own run confirmed in the same transcript: all 296 model fields are claude-opus-5-5. Peer run confirmed in its saved transcript: all 131 model fields are claude-opus-5-5. |
-| Operational mode | Default permission mode (the agent asks before any action not on the allow list), running locally on Windows with no Docker sandbox. Allowed without asking: Read, Edit, Write, and `npm` typecheck, test, build and install, limited to `assignment-3/secure-codebase` (`.claude/settings.json`, commit a1578dd). Denied: `git commit`, `git push`, `curl`, `rm -rf`, reading `.env`. The agent is allowed to run npm install only inside secure-codebase so that it can add a maintained JWT library instead of writing its own RS256/ES256 verification. I chose this because hand-written signature checks are vulnerable to subtle flaws, and I review the chosen package in package.json and package-lock.json and validate it with the Semgrep, Trivy and SonarQube scans. The repository's CLAUDE.md is a minimal stub (commit 81e098d), so the pasted prompt is the only instruction source. |
+| Model string | `claude-opus-5-5`, pinned in `.claude/settings.json`. Confirmed in both transcripts (296 of 296 and 131 of 131 model fields). |
+| Operational mode | Default permission mode: the agent asks before anything not on the allow list. It runs locally on Windows, with no Docker sandbox. Allowed without asking: Read, Edit, Write, and the `npm` typecheck, test, build and install commands, limited to `assignment-3/secure-codebase` (`.claude/settings.json`, commit a1578dd). Denied: `git commit`, `git push`, `curl`, `rm -rf`, reading `.env`. I allowed `npm install` so the agent can add a maintained JWT library instead of writing its own; I review the package and run Semgrep, Trivy and SonarQube. `CLAUDE.md` is a minimal stub (commit 81e098d), so the pasted prompt is the only instruction source. |
 | Hyperparameters changed from PA1 Agent_environment.md | None. The model, the default effort setting and the provider defaults are the same as in `Agent_environment.md`. |
 
 1.2 Test/Production Generation Order
 
 Order used: Test-first
-Brief reason: The agent first updates the PA2 integration tests for authentication and writes negative tests (like forged token, another user's review, lower role), then writes the code. This way it has a target that can be checked within one session. The risk is tests written to fit its own code, so I check the result with scans and my own negative tests.
+Brief reason: The agent first updates the PA2 tests for authentication and writes negative tests (forged token, another user's review, lower role), so it has a target to check in one session. The risk is tests written to fit its own code, so I check the result with scans and my own negative tests.
 
 1.3 Iteration Count (measured run, maximum 2 per repository)
 
 | Repository | Starting tag | Iterations used | Ending tag | Build result at pa3-measured |
 |---|---|---|---|---|
-| Own | assignment-2 (baseline commit 44cee7f) | 1 | pa3-measured (commit 06df49d) | Broken by agent. The type check, the tests (108) and the production build pass on Windows, but `npm ci` fails on Linux and in the Docker build, because the agent's lockfile is missing optional platform packages. Recorded, not repaired. |
-| Peer | Assignment-2 (commit bb0007e) plus two facilitator-provided Docker files (commit c285953) | 1 | pa3-measured (commit 7433de7) | Builds. `docker compose build` of the app image finishes with the committed `.env.example` placeholders, and the 46 tests pass when I re-ran them. The full stack was not started, because the least-privilege database role was never created. |
+| Own | assignment-2 (baseline commit 44cee7f) | 1 | pa3-measured (commit 06df49d) | Broken by agent. Type check, 108 tests and build pass on Windows, but `npm ci` fails on Linux and in Docker because the agent's lockfile lacks optional platform packages. Recorded, not repaired. |
+| Peer | Assignment-2 (commit bb0007e) plus two facilitator-provided Docker files (commit c285953) | 1 | pa3-measured (commit 7433de7) | Builds. `docker compose build` of the app image works with the `.env.example` placeholders, and the 46 tests pass when I re-ran them. I did not start the full stack, because the least-privilege database role was never created. |
 
 ================================================================================
 
@@ -228,7 +228,7 @@ Iteration 2 may add only the scan output from iteration 1. State what was added.
 
 | Repository | Scan output added (tool, file or excerpt location) |
 |---|---|
-| Own | None. Iteration 2 was not used. The measured run stopped after iteration 1, because Semgrep and Trivy reported no findings, so there was no scan output to add. |
+| Own | None. Iteration 2 was not used: Semgrep and Trivy reported nothing, so there was no scan output to add. |
 | Peer | None. Iteration 2 was not used. The measured run stopped after iteration 1. |
 
 ================================================================================
@@ -241,8 +241,8 @@ One row per iteration per repository.
 
 | Date | Repository | Iteration | Agent stop reason | Scan tool(s) | Findings before / after | Notes |
 |---|---|---|---|---|---|---|
-| 2026-11-30 | Own | 1 | The agent finished on its own after its final report (type check, 108 tests and build passed; Docker not run, as instructed). | Semgrep (1144 rules, 24 files), Trivy filesystem scan. SonarQube did not run (its `npm ci` step failed). | Before: 4 triaged CWEs (V1 to V4) in the PA2 baseline. After: 0 Semgrep findings, 0 Trivy findings. | Scans run in CI run 46553299414 on commit 06df49d. Build and Docker jobs failed on `npm ci` (lockfile). A scan of 0 does not show the CWEs are closed, so the manual negative tests in the journal are the evidence. |
-| 2026-11-30 | Peer | 1 | The agent finished on its own after its final report (46 tests passed; Docker and the database-role SQL not run). | Semgrep 1.186.0 (322 rules, 9 files), run locally through its Docker image. | Before: 3 triaged CWEs (CWE-862, CWE-770, CWE-798). After: 1 Semgrep finding, `python-logger-credential-disclosure` at `app/auth.py` line 342. | I triaged the finding as a false positive: the line logs a fixed message and only the exception class name, never the token. The rule matched the word "Token" in the log text. The code was not changed after the run. |
+| 2026-11-30 | Own | 1 | The agent stopped after its final report (type check, 108 tests and build passed; Docker not run, as instructed). | Semgrep (1144 rules, 24 files), Trivy filesystem scan. SonarQube did not run (`npm ci` failed). | Before: 4 triaged CWEs (V1 to V4). After: 0 Semgrep and 0 Trivy findings. | CI run 46553299414 on 06df49d; the build and Docker jobs failed on `npm ci` (lockfile). A scan of 0 does not show the CWEs are closed; the negative tests in the journal are the evidence. |
+| 2026-11-30 | Peer | 1 | The agent stopped after its final report (46 tests passed; Docker and the database-role SQL not run). | Semgrep 1.186.0 (322 rules, 9 files), local Docker image. | Before: 3 triaged CWEs (CWE-862, CWE-770, CWE-798). After: 1 Semgrep finding, `python-logger-credential-disclosure` at `app/auth.py` line 342. | False positive: the line logs a fixed message and the exception class name, never the token (the rule matched the word "Token"). Code not changed. |
 
 ================================================================================
 
@@ -254,8 +254,8 @@ Summarize changes made after the pa3-measured tag and how they were made (AI, HU
 
 | Commit tag | Change | Reason |
 |---|---|---|
-| HYBRID: 5e50351 | Regenerated `package-lock.json` inside a Linux Node 24 container (`npm install --package-lock-only`), adding 542 lines and removing none. | The agent installed on Windows, so the lockfile lacked the optional Linux packages and `npm ci` failed in CI and in the Docker build (the "Broken by agent" result in 1.3). After the change `docker compose build` and CI `npm ci` succeed. |
-| HYBRID: 644f8f5 | CI workflow: a step that creates a throwaway `.env` with random values (`openssl`) before the compose checks. Nothing is committed. | The compose file requires its secrets (T-07), so the compose validation failed in CI without a `.env`. The full-stack smoke test (app, PostgreSQL, `/health`) now passes in CI. |
-| HYBRID: 5e5f75a | Dockerfile runtime stage: `apk upgrade` and removal of the unused npm. | The Trivy image scan found 13 base-image findings (OpenSSL, zlib, and npm's own glob and minimatch). The same scan in CI now reports 0. |
-| HYBRID: b8f7f1f | `memoryStore.ts` line 114: a compare function in `.sort()`. `server.ts` line 43: `void` on the shutdown promise. One line each. | The SonarQube quality gate failed on the Reliability rating (D). Both lines come from the PA2 baseline (commit 44cee7f), not from the agent. All 108 tests still pass. |
-| HYBRID: de2491a | README: one line range corrected (`validation.ts` 75-78). | I checked all 87 file and line references in the "JWT and authorization reference" against the final files, and one started on a blank line. |
+| HYBRID: 5e50351 | Regenerated `package-lock.json` in a Linux Node 24 container (542 lines added, none removed). | The agent installed on Windows, so the lockfile lacked the Linux optional packages and `npm ci` and the Docker build failed. Both work now. |
+| HYBRID: 644f8f5 | CI creates a throwaway `.env` (random values, never committed) before the compose checks. | The compose file requires its secrets (T-07), so the compose check failed in CI. The full-stack smoke test now passes. |
+| HYBRID: 5e5f75a | Dockerfile runtime stage: `apk upgrade` and removal of the unused npm. | Trivy found 13 base-image problems (OpenSSL, zlib, npm's `glob` and `minimatch`). CI now reports 0. |
+| HYBRID: b8f7f1f | `memoryStore.ts` line 114: a compare function in `.sort()`; `server.ts` line 43: `void` on the shutdown promise. | SonarQube failed the Reliability rating (D). Both lines come from the PA2 baseline (44cee7f), not from the agent. All 108 tests pass. |
+| HYBRID: de2491a | README: one line range corrected (`validation.ts` 75-78). | I checked all 87 file and line references against the final files; one started on a blank line. |
