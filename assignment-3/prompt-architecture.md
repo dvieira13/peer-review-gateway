@@ -13,7 +13,7 @@ AI DELIVERABLE METADATA BLOCK
 
 ================================================================================
 
-Conceptual AI Contribution to this document: ~55%. Claude (claude.ai chat, Claude Sonnet 5.5) drafted the prompt blocks and service-context wording from the PA3 domain definitions and my PA2 reports, and filled this document from the facts and results of my runs. I chose the design, ran both measured sessions, ran and checked the scans and tests myself, and reviewed and reworded the text. **[HUMAN REVIEW: set your own percentage; ~55% is my placeholder. Then delete this tag.]**
+Conceptual AI Contribution to this document: ~90%. Claude (claude.ai chat, Claude Sonnet 5.5) drafted the prompt blocks and service-context wording from the PA3 domain definitions and my PA2 reports, and filled this document from the facts and results of my runs. I chose the design, ran both measured sessions, ran and checked the scans and tests myself, and reviewed and reworded the text.
 Summary of design-aid prompts: In one claude.ai chat I asked Claude to turn the PA3 requirements into a five-block prompt (role, requirements S1 to S9, working rules, service context, final report), to write the service-context text for both repositories, and to help read scan, test and CI output. The two measured runs themselves were Claude Code sessions (claude-opus-5-5), whose transcripts are in ./.ai_logs/.
 Chat share link(s) or appendix path in ./.ai_logs/: https://claude.ai/share/5cf09fd2-4fdb-4649-999a-a7676f35bd22 (after the final Update); Claude Code transcripts in ./.ai_logs/
 
