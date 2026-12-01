@@ -188,7 +188,37 @@ Threats to mitigate (from my security analysis):
 
 3.4.b Peer repository
 
-[STUDENT SERVICE-CONTEXT TEXT HERE]
+```text
+# SECTION 3.4: SERVICE CONTEXT
+
+Service: Research Blog & Project Discussion Board (Domain 4). Folder: functional-codebase. Stack: Python, FastAPI 0.115, SQLAlchemy 2, psycopg 3, PostgreSQL 16, tested with pytest and the FastAPI TestClient. The app is app.main:app, in app/main.py, with models in app/models.py, request and response schemas in app/schemas.py, and the database setup in app/database.py. The tests are in tests/discussion_posts_integration.py and need the PostgreSQL service from docker-compose.yml, which I start before the session; you cannot start it.
+Commands (run from functional-codebase): python -m pytest -q tests/discussion_posts_integration.py; python -m pip install <package>. This service has no separate type-check or build command, so skip those steps in section 3.3 and report the test result only.
+
+API base: /api/v1/discussions. Endpoints: posts (POST and GET list at /posts; GET, PUT, DELETE at /posts/{post_id}), comments (POST and GET list at /posts/{post_id}/comments, with a JSON format and a plain-text export; GET, PUT, DELETE at /posts/{post_id}/comments/{comment_id}), reports (POST /posts/{post_id}/report and POST /posts/{post_id}/comments/{comment_id}/report), moderation (PUT /moderation/posts/{post_id} and PUT /moderation/posts/{post_id}/comments/{comment_id}) and the scope timeline (GET /scopes/{scope_type}/{scope_id}/timeline). There is no health endpoint. The interactive documentation (/docs, /redoc and /openapi.json) may stay public for local development.
+
+Primary resource: the root post, at /api/v1/discussions/posts/{post_id}, and its comments.
+Designated sensitive field: the moderation note, which is the reason a moderator records when hiding or reactivating a post or comment. The service has no such field: add moderation_note and moderator_sub to posts and to comments, and let the existing moderation endpoints accept an optional note. Post and comment bodies, titles, tags and author handles stay unencrypted, because the service searches and filters over them.
+
+Roles in tokens: admin, faculty_instructor, student. Remove the X-Moderator-Role header, which a caller can set to any value, and take the role from the token.
+Role rules:
+- Any authenticated caller may create posts and comments and may read active content.
+- Store the token "sub" as author_sub on every post and comment when it is created. The author_handle stays a display name that the client may send. Never take the owner from the request body.
+- Only the author (author_sub) or admin may update or delete a post or a comment.
+- Only faculty_instructor or admin may create a post in the "Academic Announcements" category, and only faculty_instructor or admin may change moderation state (active, reported, hidden_by_moderator) or record a moderation note.
+- Content in the state hidden_by_moderator is returned only to its author, faculty_instructor and admin. This applies to single reads, lists, searches, timelines and the comment export.
+- The moderation note and moderator_sub are returned, decrypted, only to faculty_instructor and admin. They are never returned to anyone else, including the author.
+- Membership and scope data (which project belongs to which course or lab) come only from the tables the service already has, never from token claims.
+
+Weaknesses to remediate (from the repository's SAST triage report, all three):
+1. CWE-862, missing authorization: update_discussion_post and delete_discussion_post in app/main.py change or remove a post without checking the caller, and the comment update and delete handlers follow the same pattern. Fix with S1 to S6.
+2. CWE-770, no limits: list_discussion_comments in app/main.py loads every matching comment into memory and builds the whole text export in one response. Fix by paginating the JSON list, bounding the page size, and capping the size of the text export.
+3. CWE-798, hard-coded credentials: DEFAULT_DATABASE_URL in app/database.py contains a fixed username and password and is used whenever DATABASE_URL is unset. Fix by removing the fallback so that the service refuses to start without DATABASE_URL, and by reading credentials from environment variables in docker-compose.yml and docker-compose.app.yml (the second file was added for the PA3 setup), keeping only placeholders in committed files. Update the tests and the README so that they set DATABASE_URL.
+
+Threats to mitigate (from the repository's security analysis, STRIDE matrix):
+- Repudiation: sensitive changes carry no verified actor. Record the verified sub, action, target, time and outcome for post and comment edits, deletions and moderation changes, with the previous and new moderation state for moderation, including denied requests.
+- Denial of service: nothing limits the request rate or the response size. Add rate limiting per client and request timeouts, and apply the response-size bounds from weakness 2.
+- Tampering and information disclosure at PostgreSQL: the API connects with a privileged shared account. Read the credentials from environment variables as in weakness 3, and describe in the README a least-privilege database role for the API and a separate role for schema changes.
+```
 
 3.5 Iteration 2 Input (if used)
 
