@@ -1,11 +1,12 @@
 /*
- * Tool: Claude Code (claude-opus-5-5), 2026-11-16
- * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file is the in-memory EvaluationStore used by the test suite (decision 3).
+ * Tool: Claude Code (claude-opus-5-5), 2026-11-16; PA3 changes by Claude Code (claude-opus-5-5), 2026-11-30
+ * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file is the in-memory EvaluationStore used by the test suite (decision 3). PA3 (CWE-639, T-09): review update and delete also match the reviewer_id, and audit events are kept in an append-only list that tests can read.
  * AI Contribution: 100%
- * Human Modifications: None. Committed unedited as the naive baseline (commit aedffac).
- * Verification: typecheck, Vitest suite and build run by Claude Code on 2026-11-16; exercised by every integration test; Author ran the stack in Docker Compose and exercised the endpoints with curl (checks 8a to 8j); CI run #34 passed.
- * Confidence: Medium. Typecheck, tests and the author's curl checks pass, but the code is naive and the author has not reviewed every line.
+ * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author.
+ * Verification: typecheck and npm test run by Claude Code on 2026-11-30 passed; exercised by every integration test.
+ * Confidence: Medium-high. Test-only store; the author has not reviewed the PA3 changes.
  */
+import type { AuditEvent } from '../audit/audit';
 import { DuplicateReviewError, ProjectAlreadyBoundError } from '../errors';
 import type { Review, Rubric } from '../domain/types';
 import type { EvaluationStore, GuardedResult, RubricFilter } from './store';
@@ -17,6 +18,7 @@ export class MemoryStore implements EvaluationStore {
   /** project_id -> rubric_id; a Map key can only hold one rubric per project. */
   private readonly bindings = new Map<string, string>();
   private readonly reviews = new Map<string, Review>();
+  private readonly audit: AuditEvent[] = [];
 
   async createRubric(rubric: Rubric, projectIds: string[]): Promise<void> {
     this.assertUnbound(projectIds);
@@ -85,16 +87,27 @@ export class MemoryStore implements EvaluationStore {
 
   async updateReview(review: Review): Promise<boolean> {
     const existing = this.reviews.get(review.id);
-    if (!existing || existing.project_id !== review.project_id) return false;
+    if (!existing || existing.project_id !== review.project_id || existing.reviewer_id !== review.reviewer_id) {
+      return false;
+    }
     this.reviews.set(review.id, clone(review));
     return true;
   }
 
-  async deleteReview(projectId: string, reviewId: string): Promise<boolean> {
+  async deleteReview(projectId: string, reviewId: string, reviewerId: string): Promise<boolean> {
     const existing = this.reviews.get(reviewId);
-    if (!existing || existing.project_id !== projectId) return false;
+    if (!existing || existing.project_id !== projectId || existing.reviewer_id !== reviewerId) return false;
     this.reviews.delete(reviewId);
     return true;
+  }
+
+  async appendAudit(event: AuditEvent): Promise<void> {
+    this.audit.push(clone(event));
+  }
+
+  /** Test helper: the audit log in insertion order. */
+  listAuditEvents(): AuditEvent[] {
+    return this.audit.map(clone);
   }
 
   private boundTo(rubricId: string): string[] {

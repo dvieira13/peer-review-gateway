@@ -1,27 +1,49 @@
 /*
- * Tool: Claude Code (claude-opus-5-5), 2026-11-16
- * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file validates rubric and review request bodies and query parameters.
+ * Tool: Claude Code (claude-opus-5-5), 2026-11-16; PA3 changes by Claude Code (claude-opus-5-5), 2026-11-30
+ * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file validates rubric and review request bodies and query parameters. PA3 (S4, S8, CWE-1284): unknown fields are rejected at every level, reviewer_id and reviewer_role are no longer accepted in a body, identifiers are shape-checked (UUIDs, scope ids), weight and max_points are bounded to (0, 1000], points to [0, 1000], and array sizes are capped.
  * AI Contribution: 100%
- * Human Modifications: None. Committed unedited as the naive baseline (commit aedffac).
- * Verification: typecheck, Vitest suite and build run by Claude Code on 2026-11-16; invalid-input paths covered by the integration tests; Author ran the stack in Docker Compose and exercised the endpoints with curl (checks 8a to 8j); CI run #34 passed.
- * Confidence: Medium overall. High that the findings in this file (V1 to V4 in the triage report) are real, because the author reproduced them with curl.
+ * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author.
+ * Verification: typecheck and npm test run by Claude Code on 2026-11-30 passed; invalid payloads for every write endpoint are covered in test/security.test.ts (S8 and CWE-1284 blocks) and test/reviews.test.ts.
+ * Confidence: Medium-high. Every rule has a failing-payload test; the numeric bounds (1000) are my choice and not confirmed by the author.
  */
 import { randomUUID } from 'node:crypto';
 import { badRequest } from '../errors';
-import { REVIEWER_ROLES, type ReviewerRole, type RubricScope, type RubricSection } from './types';
+import type { RubricScope, RubricSection } from './types';
 
 const MAX_TEXT = 5000;
 const MAX_NAME = 200;
 const MAX_SECTIONS = 50;
 const MAX_CRITERIA_PER_SECTION = 100;
+/** CWE-1284: caps on the quantities used by the score calculation and on array sizes. */
+export const MAX_TOTAL_CRITERIA = 500;
+export const MAX_WEIGHT = 1000;
+export const MAX_POINTS = 1000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: string): boolean => UUID_RE.test(v);
+
+/** Shape of project, course and lab ids (for example proj_101, CS501, lab_ai). */
+const SCOPE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+export const isScopeId = (v: string): boolean => SCOPE_ID_RE.test(v);
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** S8: rejects any field that is not in the allowed list. */
+function rejectUnknownFields(obj: Record<string, unknown>, allowed: readonly string[], path: string, errors: string[]) {
+  for (const key of Object.keys(obj)) {
+    if (!allowed.includes(key)) errors.push(`${path ? `${path}.` : ''}${key} is not an allowed field`);
+  }
+}
+
+/** S4: identity and role come from the access token only. */
+function rejectIdentityFields(body: Record<string, unknown>, errors: string[]) {
+  for (const f of ['reviewer_id', 'reviewer_role']) {
+    if (f in body) errors.push(`${f} is not accepted; the reviewer is taken from the access token`);
+  }
+}
 
 function optionalText(v: unknown, field: string, errors: string[], max = MAX_TEXT): string | null {
   if (v === undefined || v === null) return null;
@@ -42,6 +64,25 @@ function requiredText(v: unknown, field: string, errors: string[], max = MAX_TEX
   return v.trim();
 }
 
+function requiredUuid(v: unknown, field: string, errors: string[]): string {
+  if (typeof v !== 'string' || !isUuid(v)) {
+    errors.push(`${field} is required and must be a UUID`);
+    return '';
+  }
+  return v.toLowerCase();
+}
+
+/** CWE-1284: a finite number in (0, max] (or [0, max] when zero is allowed). */
+function boundedNumber(v: unknown, max: number, allowZero: boolean): v is number {
+  return isFiniteNumber(v) && (allowZero ? v >= 0 : v > 0) && v <= max;
+}
+
+/** DELETE takes no body; anything sent is rejected rather than ignored (S8). */
+export function assertEmptyBody(body: unknown): void {
+  if (body === undefined || (isObject(body) && Object.keys(body).length === 0)) return;
+  throw badRequest('This request does not accept a body');
+}
+
 export interface RubricInput {
   name: string;
   description: string | null;
@@ -49,10 +90,15 @@ export interface RubricInput {
   sections: RubricSection[];
 }
 
+const RUBRIC_FIELDS = ['name', 'description', 'project_id', 'course_id', 'lab_id', 'sections'] as const;
+const SECTION_FIELDS = ['title', 'description', 'criteria'] as const;
+const CRITERION_FIELDS = ['description', 'weight', 'max_points'] as const;
+
 /** Validates a POST/PUT rubric body. Criterion ids are generated by the server. */
 export function parseRubricInput(body: unknown): RubricInput {
   if (!isObject(body)) throw badRequest('Request body must be a JSON object');
   const errors: string[] = [];
+  rejectUnknownFields(body, RUBRIC_FIELDS, '', errors);
 
   const name = requiredText(body.name, 'name', errors, MAX_NAME);
   const description = optionalText(body.description, 'description', errors);
@@ -66,10 +112,12 @@ export function parseRubricInput(body: unknown): RubricInput {
   } else {
     const field = scopeFields[0];
     const id = requiredText(body[field], field, errors, MAX_NAME);
+    if (id !== '' && !isScopeId(id)) errors.push(`${field} must be 1 to 64 letters, digits, "_" or "-"`);
     scope = { type: field === 'project_id' ? 'project' : field === 'course_id' ? 'course' : 'lab', id };
   }
 
   const sections: RubricSection[] = [];
+  let totalCriteria = 0;
   if (!Array.isArray(body.sections) || body.sections.length === 0) {
     errors.push('sections must be a non-empty array');
   } else if (body.sections.length > MAX_SECTIONS) {
@@ -81,6 +129,7 @@ export function parseRubricInput(body: unknown): RubricInput {
         errors.push(`${p} must be an object`);
         return;
       }
+      rejectUnknownFields(raw, SECTION_FIELDS, p, errors);
       const title = requiredText(raw.title, `${p}.title`, errors, MAX_NAME);
       const sDesc = optionalText(raw.description, `${p}.description`, errors);
       const criteria: RubricSection['criteria'] = [];
@@ -89,16 +138,21 @@ export function parseRubricInput(body: unknown): RubricInput {
       } else if (raw.criteria.length > MAX_CRITERIA_PER_SECTION) {
         errors.push(`${p}.criteria must contain at most ${MAX_CRITERIA_PER_SECTION} entries`);
       } else {
+        totalCriteria += raw.criteria.length;
         raw.criteria.forEach((c: unknown, ci: number) => {
           const cp = `${p}.criteria[${ci}]`;
           if (!isObject(c)) {
             errors.push(`${cp} must be an object`);
             return;
           }
+          rejectUnknownFields(c, CRITERION_FIELDS, cp, errors);
           const cDesc = requiredText(c.description, `${cp}.description`, errors);
-          if (!isFiniteNumber(c.weight) || c.weight <= 0) errors.push(`${cp}.weight must be a number greater than 0`);
-          if (!isFiniteNumber(c.max_points) || c.max_points <= 0)
-            errors.push(`${cp}.max_points must be a number greater than 0`);
+          if (!boundedNumber(c.weight, MAX_WEIGHT, false)) {
+            errors.push(`${cp}.weight must be a number greater than 0 and at most ${MAX_WEIGHT}`);
+          }
+          if (!boundedNumber(c.max_points, MAX_POINTS, false)) {
+            errors.push(`${cp}.max_points must be a number greater than 0 and at most ${MAX_POINTS}`);
+          }
           criteria.push({
             id: randomUUID(),
             description: cDesc,
@@ -110,6 +164,7 @@ export function parseRubricInput(body: unknown): RubricInput {
       sections.push({ title, description: sDesc, criteria });
     });
   }
+  if (totalCriteria > MAX_TOTAL_CRITERIA) errors.push(`a rubric may contain at most ${MAX_TOTAL_CRITERIA} criteria`);
 
   if (errors.length > 0) throw badRequest('Invalid rubric', errors);
   return { name, description, scope, sections };
@@ -121,10 +176,16 @@ export interface ScoreInput {
   feedback: string | null;
 }
 
+const SCORE_FIELDS = ['criterion_id', 'points', 'feedback'] as const;
+
 function parseScores(v: unknown, errors: string[]): ScoreInput[] {
   const scores: ScoreInput[] = [];
   if (!Array.isArray(v) || v.length === 0) {
     errors.push('scores must be a non-empty array');
+    return scores;
+  }
+  if (v.length > MAX_TOTAL_CRITERIA) {
+    errors.push(`scores must contain at most ${MAX_TOTAL_CRITERIA} entries`);
     return scores;
   }
   v.forEach((raw: unknown, i: number) => {
@@ -133,8 +194,9 @@ function parseScores(v: unknown, errors: string[]): ScoreInput[] {
       errors.push(`${p} must be an object`);
       return;
     }
-    const criterion_id = requiredText(raw.criterion_id, `${p}.criterion_id`, errors, MAX_NAME);
-    if (!isFiniteNumber(raw.points) || raw.points < 0) errors.push(`${p}.points must be a number >= 0`);
+    rejectUnknownFields(raw, SCORE_FIELDS, p, errors);
+    const criterion_id = requiredUuid(raw.criterion_id, `${p}.criterion_id`, errors);
+    if (!boundedNumber(raw.points, MAX_POINTS, true)) errors.push(`${p}.points must be a number between 0 and ${MAX_POINTS}`);
     const feedback = optionalText(raw.feedback, `${p}.feedback`, errors);
     scores.push({ criterion_id, points: raw.points as number, feedback });
   });
@@ -142,27 +204,24 @@ function parseScores(v: unknown, errors: string[]): ScoreInput[] {
 }
 
 export interface ReviewInput {
-  reviewer_id: string;
-  reviewer_role: ReviewerRole;
   rubric_id: string;
   scores: ScoreInput[];
   comments: string | null;
 }
 
-/** Validates a POST review body (decision 5: reviewer_id and reviewer_role are in the body). */
+const REVIEW_FIELDS = ['rubric_id', 'scores', 'comments'] as const;
+
+/** Validates a POST review body. PA3: the reviewer and review type come from the token (S4). */
 export function parseReviewInput(body: unknown): ReviewInput {
   if (!isObject(body)) throw badRequest('Request body must be a JSON object');
   const errors: string[] = [];
-  const reviewer_id = requiredText(body.reviewer_id, 'reviewer_id', errors, MAX_NAME);
-  const role = body.reviewer_role;
-  if (typeof role !== 'string' || !(REVIEWER_ROLES as readonly string[]).includes(role)) {
-    errors.push(`reviewer_role must be one of ${REVIEWER_ROLES.join(', ')}`);
-  }
-  const rubric_id = requiredText(body.rubric_id, 'rubric_id', errors, MAX_NAME);
+  rejectIdentityFields(body, errors);
+  rejectUnknownFields(body, [...REVIEW_FIELDS, 'reviewer_id', 'reviewer_role'], '', errors);
+  const rubric_id = requiredUuid(body.rubric_id, 'rubric_id', errors);
   const scores = parseScores(body.scores, errors);
   const comments = optionalText(body.comments, 'comments', errors);
   if (errors.length > 0) throw badRequest('Invalid review', errors);
-  return { reviewer_id, reviewer_role: role as ReviewerRole, rubric_id, scores, comments };
+  return { rubric_id, scores, comments };
 }
 
 export interface ReviewUpdateInput {
@@ -171,18 +230,15 @@ export interface ReviewUpdateInput {
 }
 
 /**
- * Validates a PUT review body. Only scores and comments can change; the reviewer,
- * role and rubric of an existing review are fixed and are rejected if they differ.
+ * Validates a PUT review body. Only scores and comments can change; rubric_id may be repeated
+ * but not changed, and reviewer_id or reviewer_role are rejected (S4).
  */
-export function parseReviewUpdate(
-  body: unknown,
-  current: { reviewer_id: string; reviewer_role: string; rubric_id: string },
-): ReviewUpdateInput {
+export function parseReviewUpdate(body: unknown, current: { rubric_id: string }): ReviewUpdateInput {
   if (!isObject(body)) throw badRequest('Request body must be a JSON object');
   const errors: string[] = [];
-  for (const f of ['reviewer_id', 'reviewer_role', 'rubric_id'] as const) {
-    if (body[f] !== undefined && body[f] !== current[f]) errors.push(`${f} cannot be changed`);
-  }
+  rejectIdentityFields(body, errors);
+  rejectUnknownFields(body, [...REVIEW_FIELDS, 'reviewer_id', 'reviewer_role'], '', errors);
+  if (body.rubric_id !== undefined && body.rubric_id !== current.rubric_id) errors.push('rubric_id cannot be changed');
   const scores = parseScores(body.scores, errors);
   const comments = optionalText(body.comments, 'comments', errors);
   if (errors.length > 0) throw badRequest('Invalid review update', errors);

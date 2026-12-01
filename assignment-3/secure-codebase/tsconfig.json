@@ -1,14 +1,14 @@
-// Tool: Claude (claude.ai chat, Claude Sonnet 5.5), carried over from the Assignment 1 scaffold (commit 8cc76a5)
-// Prompt Summary: TypeScript compiler options for the gateway source and tests.
+// Tool: Claude (claude.ai chat, Claude Sonnet 5.5), carried over from the Assignment 1 scaffold (commit 8cc76a5); module setting changed by Claude Code (claude-opus-5-5), 2026-11-30
+// Prompt Summary: TypeScript compiler options for the gateway source and tests. PA3: module/moduleResolution moved from node16 to nodenext so the CommonJS build can load the ESM-only jose JWT library through Node 24 require(esm).
 // AI Contribution: 100%
-// Human Modifications: Copied from the Assignment 1 scaffold; the author added only this header.
-// Verification: Used by the typecheck, test and build steps that ran in CI run #34 and in the Docker build.
-// Confidence: High. It is standard configuration and the build, tests and Docker image all work with it.
+// Human Modifications: Copied from the Assignment 1 scaffold; the author added only this header. PA3 change not yet reviewed by the author.
+// Verification: PA3: npm run typecheck, npm test and npm run build run by Claude Code on 2026-11-30 and passed; the built server was not started (no database or Docker in the session).
+// Confidence: Medium. Typecheck, tests and build pass; loading jose from the compiled CommonJS output relies on Node 24 require(esm) and was only checked by requiring the built module, not in the Docker image.
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "node16",
-    "moduleResolution": "node16",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,

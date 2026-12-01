@@ -1,11 +1,12 @@
 /*
- * Tool: Claude Code (claude-opus-5-5), 2026-11-16
- * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file computes weighted review percentages and the per-role aggregate blocks (mean, std dev, distribution, grade-point trend).
+ * Tool: Claude Code (claude-opus-5-5), 2026-11-16; PA3 changes by Claude Code (claude-opus-5-5), 2026-11-30
+ * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file computes weighted review percentages and the per-role aggregate blocks (mean, std dev, distribution, grade-point trend). PA3 (CWE-1284): computeOverallScore refuses a non-finite or out-of-range result instead of returning it, so nothing invalid is saved.
  * AI Contribution: 100%
- * Human Modifications: None. Committed unedited as the naive baseline (commit aedffac).
- * Verification: typecheck, Vitest suite and build run by Claude Code on 2026-11-16; covered by test/scoring.test.ts and the summary/report tests; Author ran the stack in Docker Compose and exercised the endpoints with curl (checks 8a to 8j); CI run #34 passed.
- * Confidence: Medium. Typecheck, tests and the author's curl checks pass, but the code is naive and the author has not reviewed every line.
+ * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author.
+ * Verification: typecheck and npm test run by Claude Code on 2026-11-30 passed; covered by test/scoring.test.ts, the summary/report tests and the CWE-1284 block in test/security.test.ts.
+ * Confidence: Medium-high. The guard is small and tested; the aggregation code is unchanged from the baseline.
  */
+import { unprocessable } from '../errors';
 import type { CriterionScore, Review, ReviewerRole, Rubric } from './types';
 
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -15,6 +16,8 @@ export const allCriteria = (rubric: Rubric) => rubric.sections.flatMap((s) => s.
 /**
  * Decision 4: overall percentage = sum(weight * points / max_points) / sum(weight) * 100.
  * Weights are relative, so they do not need to add up to any particular total.
+ * CWE-1284: the result must be a finite number in 0..100, otherwise the review is rejected (422)
+ * before anything is saved. Input bounds in validation.ts keep valid rubrics far from overflow.
  */
 export function computeOverallScore(rubric: Rubric, scores: CriterionScore[]): number {
   const byId = new Map(scores.map((s) => [s.criterion_id, s.points]));
@@ -25,7 +28,11 @@ export function computeOverallScore(rubric: Rubric, scores: CriterionScore[]): n
     weighted += c.weight * (points / c.max_points);
     totalWeight += c.weight;
   }
-  return totalWeight === 0 ? 0 : round2((weighted / totalWeight) * 100);
+  const score = totalWeight === 0 ? 0 : round2((weighted / totalWeight) * 100);
+  if (!Number.isFinite(score) || score < 0 || score > 100) {
+    throw unprocessable('The overall score could not be computed from these scores');
+  }
+  return score;
 }
 
 export type LetterGrade = 'A' | 'B' | 'C' | 'D' | 'F';

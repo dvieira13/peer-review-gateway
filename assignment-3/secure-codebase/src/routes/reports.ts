@@ -1,12 +1,16 @@
 /*
- * Tool: Claude Code (claude-opus-5-5), 2026-11-16
- * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file holds GET /api/v1/evaluations/reports, one consolidated JSON report per course or lab (decision 8) with section, min-score and sort filters.
+ * Tool: Claude Code (claude-opus-5-5), 2026-11-16; PA3 changes by Claude Code (claude-opus-5-5), 2026-11-30
+ * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file holds GET /api/v1/evaluations/reports, one consolidated JSON report per course or lab (decision 8) with section, min-score and sort filters. PA3 (S5, S6, S7): only admin and faculty_instructor may call it (403 otherwise); a faculty_instructor gets a report only for a course or lab they teach according to src/mock (404 with the unknown-scope body otherwise); included reviews are decrypted for the response and peer reviewer ids are hidden from non-admins.
  * AI Contribution: 100%
- * Human Modifications: None. Committed unedited as the naive baseline (commit aedffac).
- * Verification: typecheck, Vitest suite and build run by Claude Code on 2026-11-16; covered by test/reports.test.ts; Author ran the stack in Docker Compose and exercised the endpoints with curl (checks 8a to 8j); CI run #34 passed.
- * Confidence: Medium overall. High that the findings in this file (V1 to V4 in the triage report) are real, because the author reproduced them with curl.
+ * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author.
+ * Verification: typecheck and npm test run by Claude Code on 2026-11-30 passed; covered by test/reports.test.ts and test/authorization.test.ts.
+ * Confidence: Medium-high. Tested with MemoryStore; the author has not reviewed the PA3 changes.
  */
 import { Router } from 'express';
+import { allow, isAdmin, teachesCourse, teachesLab } from '../auth/authorize';
+import { principalOf } from '../auth/jwt';
+import type { FieldCipher } from '../crypto/fieldCipher';
+import { openReview } from '../crypto/reviewFields';
 import { badRequest, notFound } from '../errors';
 import { presentReview } from '../domain/presenters';
 import { aggregateRole } from '../domain/scoring';
@@ -25,10 +29,11 @@ function gradingStatus(rubricId: string | null, reviews: Review[]): GradingStatu
   return reviews.some((r) => r.reviewer_role === 'faculty_instructor') ? 'graded' : 'in_progress';
 }
 
-export function reportsRouter(store: EvaluationStore): Router {
+export function reportsRouter(store: EvaluationStore, cipher: FieldCipher): Router {
   const router = Router();
 
-  router.get('/', async (req, res) => {
+  router.get('/', allow('reports.read'), async (req, res) => {
+    const principal = principalOf(res);
     const q = req.query as Record<string, unknown>;
     const courseId = queryString(q, 'course_id');
     const labId = queryString(q, 'lab_id');
@@ -42,14 +47,15 @@ export function reportsRouter(store: EvaluationStore): Router {
     const order = queryEnum(q, 'order', ['asc', 'desc'] as const) ?? 'asc';
     const includeReviews = queryEnum(q, 'include_reviews', ['true', 'false'] as const) === 'true';
 
+    // S5/S6: a course or lab the caller does not teach looks exactly like one that does not exist.
     let scope: { type: 'course' | 'lab'; id: string; name: string };
     if (courseId !== undefined) {
       const course = findCourse(courseId);
-      if (!course) throw notFound(`Course ${courseId} not found`);
+      if (!course || !(isAdmin(principal) || teachesCourse(principal, course.id))) throw notFound('Course not found');
       scope = { type: 'course', id: course.id, name: course.title };
     } else {
       const lab = findLab(labId as string);
-      if (!lab) throw notFound(`Lab ${labId} not found`);
+      if (!lab || !(isAdmin(principal) || teachesLab(principal, lab.id))) throw notFound('Lab not found');
       scope = { type: 'lab', id: lab.id, name: lab.name };
     }
 
@@ -72,7 +78,8 @@ export function reportsRouter(store: EvaluationStore): Router {
           grading_status: gradingStatus(rubricId, reviews),
           faculty_instructor: aggregateRole(reviews, 'faculty_instructor'),
           student_peer: aggregateRole(reviews, 'student_peer'),
-          ...(includeReviews ? { reviews: reviews.map(presentReview) } : {}),
+          // The caller teaches this course or lab (or is admin), so every review here is readable.
+          ...(includeReviews ? { reviews: reviews.map((r) => presentReview(openReview(r, cipher), principal)) } : {}),
         };
       }),
     );

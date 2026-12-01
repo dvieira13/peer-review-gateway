@@ -1,12 +1,13 @@
 /*
- * Tool: Claude Code (claude-opus-5-5), 2026-11-16
- * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file is the PostgreSQL 17 EvaluationStore, which creates its tables at startup and enforces one rubric per project in the schema.
+ * Tool: Claude Code (claude-opus-5-5), 2026-11-16; PA3 changes by Claude Code (claude-opus-5-5), 2026-11-30
+ * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file is the PostgreSQL 17 EvaluationStore, which creates its tables at startup and enforces one rubric per project in the schema. PA3: review UPDATE and DELETE also match reviewer_id (CWE-639); an append-only audit_log table (T-09); pool connection, statement and query timeouts (T-16); comments and feedback arrive encrypted (S7). All queries stay parameterized (S8).
  * AI Contribution: 100%
- * Human Modifications: None. Committed unedited as the naive baseline (commit aedffac).
- * Verification: typecheck and build run by Claude Code on 2026-11-16; NOT covered by the Vitest suite (tests use MemoryStore per decision 3), so it needs a manual check with docker compose; Not covered by unit tests (0% in the Sonar report); exercised by the Docker Compose smoke test and curl checks 8a to 8j.
- * Confidence: Medium. Typecheck, tests and the author's curl checks pass, but the code is naive and the author has not reviewed every line.
+ * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author.
+ * Verification: typecheck and build run by Claude Code on 2026-11-30 and passed; NOT covered by the Vitest suite (tests use MemoryStore per decision 3) and not run against PostgreSQL in this session, so it needs a manual check with docker compose.
+ * Confidence: Medium-low. The SQL changes are small and typecheck, but none of them has been executed against a database.
  */
 import { Pool, type PoolClient } from 'pg';
+import type { AuditEvent } from '../audit/audit';
 import { DuplicateReviewError, ProjectAlreadyBoundError } from '../errors';
 import type { Review, ReviewerRole, Rubric, RubricSection, ScopeType } from '../domain/types';
 import type { EvaluationStore, GuardedResult, RubricFilter } from './store';
@@ -53,6 +54,18 @@ CREATE TABLE IF NOT EXISTS reviews (
     REFERENCES project_rubric_bindings (project_id, rubric_id) ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS reviews_project_idx ON reviews (project_id);
+
+-- T-09: append-only audit trail. actor is the AES-256-GCM encrypted token sub (NULL when no
+-- token was verified). Grant the application role INSERT only on this table (README).
+CREATE TABLE IF NOT EXISTS audit_log (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  at         timestamptz NOT NULL,
+  actor      text,
+  action     text NOT NULL,
+  target_id  text,
+  outcome    text NOT NULL CHECK (outcome IN ('success', 'denied', 'rejected', 'error')),
+  status     integer NOT NULL
+);
 `;
 
 const UNIQUE_VIOLATION = '23505';
@@ -113,8 +126,18 @@ const toReview = (r: ReviewRow): Review => ({
 export class PgStore implements EvaluationStore {
   constructor(private readonly pool: Pool) {}
 
+  /** T-16: bounded pool, connection timeout and per-statement timeouts so a slow database cannot pin requests. */
   static fromUrl(connectionString: string): PgStore {
-    return new PgStore(new Pool({ connectionString, max: 10 }));
+    return new PgStore(
+      new Pool({
+        connectionString,
+        max: 10,
+        connectionTimeoutMillis: 5_000,
+        idleTimeoutMillis: 30_000,
+        statement_timeout: 5_000,
+        query_timeout: 6_000,
+      }),
+    );
   }
 
   /** Creates the tables if they do not exist. Called once at startup. */
@@ -298,7 +321,7 @@ export class PgStore implements EvaluationStore {
   async updateReview(review: Review): Promise<boolean> {
     const res = await this.pool.query(
       `UPDATE reviews SET scores = $3::jsonb, comments = $4, overall_score = $5, updated_at = $6
-       WHERE id = $1 AND project_id = $2`,
+       WHERE id = $1 AND project_id = $2 AND reviewer_id = $7`,
       [
         review.id,
         review.project_id,
@@ -306,13 +329,25 @@ export class PgStore implements EvaluationStore {
         review.comments,
         review.overall_score,
         review.updated_at,
+        review.reviewer_id,
       ],
     );
     return (res.rowCount ?? 0) > 0;
   }
 
-  async deleteReview(projectId: string, reviewId: string): Promise<boolean> {
-    const res = await this.pool.query('DELETE FROM reviews WHERE id = $1 AND project_id = $2', [reviewId, projectId]);
+  async deleteReview(projectId: string, reviewId: string, reviewerId: string): Promise<boolean> {
+    const res = await this.pool.query('DELETE FROM reviews WHERE id = $1 AND project_id = $2 AND reviewer_id = $3', [
+      reviewId,
+      projectId,
+      reviewerId,
+    ]);
     return (res.rowCount ?? 0) > 0;
+  }
+
+  async appendAudit(event: AuditEvent): Promise<void> {
+    await this.pool.query(
+      'INSERT INTO audit_log (at, actor, action, target_id, outcome, status) VALUES ($1, $2, $3, $4, $5, $6)',
+      [event.at, event.actor, event.action, event.target_id, event.outcome, event.status],
+    );
   }
 }
