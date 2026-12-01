@@ -2,7 +2,7 @@
 Tool: Claude Code (claude-opus-5-5), 2026-11-30
 Prompt Summary: PA3 secure-by-design prompt, section 3.3 item 5: service README with the "JWT and authorization reference" (file paths and line ranges for verification, allowlist, claims, authorization, encryption and each CWE fix), the 403/404 rule, key generation, configuration, the least-privilege database role (T-07), audit (T-09) and request budget (T-16).
 AI Contribution: 100%
-Human Modifications: None. Not yet reviewed by the author.
+Human Modifications: None. Not yet reviewed by the author. 2026-11-30: corrected one line range (validation.ts 75-78); checked all 87 references against the files.
 Verification: line ranges checked by Claude Code against the final source files on 2026-11-30 (grep with line numbers after the last code change); commands quoted here were run as listed in the final report; the SQL for the database role was NOT run.
 Confidence: Medium. The code references were checked; the Docker and PostgreSQL instructions were not executed in the session.
 -->
@@ -151,7 +151,7 @@ Scores and points stay in clear because the summary and the minimum-score filter
 | CWE-306 missing authentication | Bearer JWT required on every route except `/health`; identity and role only from the token; `reviewer_id`/`reviewer_role` removed from bodies and rejected | `src/app.ts` lines 42-48; `src/auth/jwt.ts` lines 109-160; `src/domain/validation.ts` lines 41-46, 214-225, 232-246; `src/routes/projects.ts` lines 105-136 | `test/auth.test.ts`, `test/reviews.test.ts` ("rejects identity or role sent in the body") |
 | CWE-639 no ownership check | Every single-review read, update and delete compares the caller with the stored review (404 when refused); the store's UPDATE/DELETE also require the same `reviewer_id` | `src/auth/authorize.ts` lines 78-88; `src/routes/projects.ts` lines 176-215; `src/store/pgStore.ts` lines 321-345 | `test/authorization.test.ts` |
 | CWE-204 observable response discrepancy | Reviewer derived from the token (the "unknown reviewer_id" and "role does not match" cases no longer exist); duplicate and own-project reviews get one identical 409; the unique-constraint error maps to the same body; not-found messages no longer echo ids | `src/errors.ts` lines 37-41, 52-57, 93-96; `src/routes/projects.ts` lines 121-122, 138-143 | `test/reviews.test.ts` ("same response (CWE-204)"), `test/authorization.test.ts` |
-| CWE-1284 unbounded quantities | `weight` and `max_points` in (0, 1000], `points` in [0, 1000], at most 500 criteria and scores; the score must be finite and in 0..100 before saving; error log reduced to error class and code | `src/domain/validation.ts` lines 17-20, 74-78, 150-155, 199; `src/domain/scoring.ts` lines 22-36; `src/errors.ts` lines 70-80 | `test/security.test.ts` ("CWE-1284" and "S9" blocks), `test/rubrics.test.ts` |
+| CWE-1284 unbounded quantities | `weight` and `max_points` in (0, 1000], `points` in [0, 1000], at most 500 criteria and scores; the score must be finite and in 0..100 before saving; error log reduced to error class and code | `src/domain/validation.ts` lines 17-20, 75-78, 150-155, 199; `src/domain/scoring.ts` lines 22-36; `src/errors.ts` lines 70-80 | `test/security.test.ts` ("CWE-1284" and "S9" blocks), `test/rubrics.test.ts` |
 
 ### Threat mitigations
 
