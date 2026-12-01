@@ -27,9 +27,9 @@ SECTION 1: ENGINE AND RUN METADATA
 
 | Field | Value |
 |---|---|
-| Agent tool and version | Claude Code 2.1.325 (PA1 recorded 2.1.317; the tool auto-updated, and auto-update is now disabled in `.claude/settings.json`) <<REVIEW: confirm the version in the saved transcripts after the run>> |
+| Agent tool and version | Claude Code 2.1.325 (PA1 recorded 2.1.317; the tool auto-updated, and auto-update is now disabled in `.claude/settings.json`) Own run confirmed in the saved transcript (assignment-3/.ai_logs/2026-11-30-win-b1d5952b.jsonl): all 442 version fields are 2.1.325. Peer run confirmed in its saved transcript (assignment-3/.ai_logs/2026-11-30-win-9566f984.jsonl): all 272 version fields are 2.1.325. |
 | Engine / provider | Anthropic |
-| Model string | `claude-opus-5-5`, pinned in `.claude/settings.json` <<REVIEW: confirm against the model field in the transcripts after the run>> |
+| Model string | `claude-opus-5-5`, pinned in `.claude/settings.json`. Own run confirmed in the same transcript: all 296 model fields are claude-opus-5-5. Peer run confirmed in its saved transcript: all 131 model fields are claude-opus-5-5. |
 | Operational mode | Default permission mode (the agent asks before any action not on the allow list), running locally on Windows with no Docker sandbox. Allowed without asking: Read, Edit, Write, and `npm` typecheck, test, build and install, limited to `assignment-3/secure-codebase` (`.claude/settings.json`, commit a1578dd). Denied: `git commit`, `git push`, `curl`, `rm -rf`, reading `.env`. The agent is allowed to run npm install only inside secure-codebase so that it can add a maintained JWT library instead of writing its own RS256/ES256 verification. I chose this because hand-written signature checks are vulnerable to subtle flaws, and I review the chosen package in package.json and package-lock.json and validate it with the Semgrep, Trivy and SonarQube scans. The repository's CLAUDE.md is a minimal stub (commit 81e098d), so the pasted prompt is the only instruction source. |
 | Hyperparameters changed from PA1 Agent_environment.md | None. The model, the default effort setting and the provider defaults are the same as in `Agent_environment.md`. |
 
@@ -42,8 +42,8 @@ Brief reason: The agent first updates the PA2 integration tests for authenticati
 
 | Repository | Starting tag | Iterations used | Ending tag | Build result at pa3-measured |
 |---|---|---|---|---|
-| Own | assignment-2 (baseline commit 44cee7f) | [1 or 2] | pa3-measured | [Builds / Broken by agent] |
-| Peer | Assignment-2 (commit bb0007e) plus two facilitator-provided Docker files (commit c285953) | [1 or 2] | pa3-measured | [Builds / Broken by agent] |
+| Own | assignment-2 (baseline commit 44cee7f) | 1 | pa3-measured (commit 06df49d) | Broken by agent. The type check, the tests (108) and the production build pass on Windows, but `npm ci` fails on Linux and in the Docker build, because the agent's lockfile is missing optional platform packages. Recorded, not repaired. |
+| Peer | Assignment-2 (commit bb0007e) plus two facilitator-provided Docker files (commit c285953) | 1 | pa3-measured (commit 7433de7) | Builds. `docker compose build` of the app image finishes with the committed `.env.example` placeholders, and the 46 tests pass when I re-ran them. The full stack was not started, because the least-privilege database role was never created. |
 
 ================================================================================
 
@@ -226,8 +226,8 @@ Iteration 2 may add only the scan output from iteration 1. State what was added.
 
 | Repository | Scan output added (tool, file or excerpt location) |
 |---|---|
-| Own | [ ] |
-| Peer | [ ] |
+| Own | None. Iteration 2 was not used. The measured run stopped after iteration 1, because Semgrep and Trivy reported no findings, so there was no scan output to add. |
+| Peer | None. Iteration 2 was not used. The measured run stopped after iteration 1. |
 
 ================================================================================
 
@@ -239,8 +239,8 @@ One row per iteration per repository.
 
 | Date | Repository | Iteration | Agent stop reason | Scan tool(s) | Findings before / after | Notes |
 |---|---|---|---|---|---|---|
-| [2026-xx-xx] | Own | 1 | [ ] | [Semgrep, SonarQube, Trivy] | [ ] | [ ] |
-| [2026-xx-xx] | Peer | 1 | [ ] | [Semgrep] | [ ] | [ ] |
+| 2026-11-30 | Own | 1 | The agent finished on its own after its final report (type check, 108 tests and build passed; Docker not run, as instructed). | Semgrep (1144 rules, 24 files), Trivy filesystem scan. SonarQube did not run (its `npm ci` step failed). | Before: 4 triaged CWEs (V1 to V4) in the PA2 baseline. After: 0 Semgrep findings, 0 Trivy findings. | Scans run in CI run 46553299414 on commit 06df49d. Build and Docker jobs failed on `npm ci` (lockfile). A scan of 0 does not show the CWEs are closed, so the manual negative tests in the journal are the evidence. |
+| 2026-11-30 | Peer | 1 | The agent finished on its own after its final report (46 tests passed; Docker and the database-role SQL not run). | Semgrep 1.186.0 (322 rules, 9 files), run locally through its Docker image. | Before: 3 triaged CWEs (CWE-862, CWE-770, CWE-798). After: 1 Semgrep finding, `python-logger-credential-disclosure` at `app/auth.py` line 342. | I triaged the finding as a false positive: the line logs a fixed message and only the exception class name, never the token. The rule matched the word "Token" in the log text. The code was not changed after the run. |
 
 ================================================================================
 
