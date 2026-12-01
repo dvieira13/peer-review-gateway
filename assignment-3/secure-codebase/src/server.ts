@@ -2,7 +2,7 @@
  * Tool: Claude Code (claude-opus-5-5), 2026-11-16; PA3 changes by Claude Code (claude-opus-5-5), 2026-11-30
  * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file is the service entry point, which connects to PostgreSQL via DATABASE_URL, creates the tables and listens on PORT (default 3000). PA3 (S1, S3, S7, T-07, T-16): loads and checks all security configuration before anything else and exits if it is missing, builds the remote JWKS key source and the field cipher, can skip schema creation for a least-privilege database role, sets HTTP server timeouts, and logs startup failures without secrets.
  * AI Contribution: 100%
- * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author.
+ * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author. 2026-11-30: SonarQube reliability fix (one line).
  * Verification: typecheck and build run by Claude Code on 2026-11-30 and passed; not exercised by Vitest (needs a live database and issuer) and not started in this session, so check it with docker compose. loadConfig is covered by test/auth.test.ts.
  * Confidence: Medium. Compiles and its parts are tested, but the process itself was not started.
  */
@@ -40,7 +40,7 @@ async function main(): Promise<void> {
   const shutdown = (signal: string) => {
     console.log(`${signal} received, shutting down`);
     server.close(() => {
-      store.close().finally(() => process.exit(0));
+      void store.close().finally(() => process.exit(0));
     });
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));

@@ -2,7 +2,7 @@
  * Tool: Claude Code (claude-opus-5-5), 2026-11-16; PA3 changes by Claude Code (claude-opus-5-5), 2026-11-30
  * Prompt Summary: Build the Domain 3 Peer Review & Evaluation Gateway from master-spec.md; this file is the in-memory EvaluationStore used by the test suite (decision 3). PA3 (CWE-639, T-09): review update and delete also match the reviewer_id, and audit events are kept in an append-only list that tests can read.
  * AI Contribution: 100%
- * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author.
+ * Human Modifications: None. Baseline committed unedited (commit aedffac); PA3 changes not yet reviewed by the author. 2026-11-30: SonarQube reliability fix (one line).
  * Verification: typecheck and npm test run by Claude Code on 2026-11-30 passed; exercised by every integration test.
  * Confidence: Medium-high. Test-only store; the author has not reviewed the PA3 changes.
  */
@@ -111,7 +111,7 @@ export class MemoryStore implements EvaluationStore {
   }
 
   private boundTo(rubricId: string): string[] {
-    return [...this.bindings.entries()].filter(([, r]) => r === rubricId).map(([p]) => p).sort();
+    return [...this.bindings.entries()].filter(([, r]) => r === rubricId).map(([p]) => p).sort((a, b) => a.localeCompare(b));
   }
 
   private assertUnbound(projectIds: string[]): void {
