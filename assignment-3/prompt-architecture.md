@@ -13,9 +13,9 @@ AI DELIVERABLE METADATA BLOCK
 
 ================================================================================
 
-Conceptual AI Contribution to this document: [e.g., ~40%]
-Summary of design-aid prompts: [One or two sentences]
-Chat share link(s) or appendix path in ./.ai_logs/: [Insert link or path]
+Conceptual AI Contribution to this document: ~55%. Claude (claude.ai chat, Claude Sonnet 5.5) drafted the prompt blocks and service-context wording from the PA3 domain definitions and my PA2 reports, and filled this document from the facts and results of my runs. I chose the design, ran both measured sessions, ran and checked the scans and tests myself, and reviewed and reworded the text. **[HUMAN REVIEW: set your own percentage; ~55% is my placeholder. Then delete this tag.]**
+Summary of design-aid prompts: In one claude.ai chat I asked Claude to turn the PA3 requirements into a five-block prompt (role, requirements S1 to S9, working rules, service context, final report), to write the service-context text for both repositories, and to help read scan, test and CI output. The two measured runs themselves were Claude Code sessions (claude-opus-5-5), whose transcripts are in ./.ai_logs/.
+Chat share link(s) or appendix path in ./.ai_logs/: https://claude.ai/share/5cf09fd2-4fdb-4649-999a-a7676f35bd22 (after the final Update); Claude Code transcripts in ./.ai_logs/
 
 ================================================================================
 
@@ -218,6 +218,8 @@ Threats to mitigate (from the repository's security analysis, STRIDE matrix):
 - Repudiation: sensitive changes carry no verified actor. Record the verified sub, action, target, time and outcome for post and comment edits, deletions and moderation changes, with the previous and new moderation state for moderation, including denied requests.
 - Denial of service: nothing limits the request rate or the response size. Add rate limiting per client and request timeouts, and apply the response-size bounds from weakness 2.
 - Tampering and information disclosure at PostgreSQL: the API connects with a privileged shared account. Read the credentials from environment variables as in weakness 3, and describe in the README a least-privilege database role for the API and a separate role for schema changes.
+
+*Source note (added after the measured run; not part of the prompt text): the weaknesses come from the peer's own `sast-triage-report.md` and the threats from the STRIDE matrix in her `security-analysis.md`. My own Semgrep runs on her Assignment 2 tag found 0 findings (see cross_service_remediation_analysis.md, Section 3).*
 ```
 
 3.5 Iteration 2 Input (if used)
@@ -252,4 +254,8 @@ Summarize changes made after the pa3-measured tag and how they were made (AI, HU
 
 | Commit tag | Change | Reason |
 |---|---|---|
-| [HUMAN: / HYBRID: / AI:] | [ ] | [ ] |
+| HYBRID: 5e50351 | Regenerated `package-lock.json` inside a Linux Node 24 container (`npm install --package-lock-only`), adding 542 lines and removing none. | The agent installed on Windows, so the lockfile lacked the optional Linux packages and `npm ci` failed in CI and in the Docker build (the "Broken by agent" result in 1.3). After the change `docker compose build` and CI `npm ci` succeed. |
+| HYBRID: 644f8f5 | CI workflow: a step that creates a throwaway `.env` with random values (`openssl`) before the compose checks. Nothing is committed. | The compose file requires its secrets (T-07), so the compose validation failed in CI without a `.env`. The full-stack smoke test (app, PostgreSQL, `/health`) now passes in CI. |
+| HYBRID: 5e5f75a | Dockerfile runtime stage: `apk upgrade` and removal of the unused npm. | The Trivy image scan found 13 base-image findings (OpenSSL, zlib, and npm's own glob and minimatch). The same scan in CI now reports 0. |
+| HYBRID: b8f7f1f | `memoryStore.ts` line 114: a compare function in `.sort()`. `server.ts` line 43: `void` on the shutdown promise. One line each. | The SonarQube quality gate failed on the Reliability rating (D). Both lines come from the PA2 baseline (commit 44cee7f), not from the agent. All 108 tests still pass. |
+| HYBRID: de2491a | README: one line range corrected (`validation.ts` 75-78). | I checked all 87 file and line references in the "JWT and authorization reference" against the final files, and one started on a blank line. |
